@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Diep.io Clone — Roblox Tanks Edition</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #cdcdcd;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    canvas {
+      display: block; width: 100%; height: 100%;
+      touch-action: none; cursor: crosshair;
+    }
+    /* Overlay Menú */
+    #menuOverlay {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(20, 24, 34, 0.55);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+    }
+    .menu-card {
+      background: #f8fafc; border: 4px solid #334155;
+      border-radius: 20px; padding: 20px 24px;
+      max-width: 460px; width: 100%;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      text-align: center;
+    }
+    .menu-title {
+      margin: 0 0 6px; font-size: 28px; font-weight: 900;
+      color: #0f172a; letter-spacing: -0.5px;
+    }
+    .menu-sub {
+      margin: 0 0 14px; font-size: 13px; font-weight: 700; color: #475569;
+    }
+    .photo-grid {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      justify-content: center; margin-bottom: 14px;
+    }
+    .photo-btn {
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 12px; border-radius: 10px;
+      font-weight: 800; font-size: 12px;
+      transition: transform 0.1s ease, filter 0.1s ease;
+    }
+    .photo-btn:hover { filter: brightness(0.95); transform: translateY(-1px); }
+    .photo-btn.loaded { outline: 3px solid #22c55e; }
+    .name-input {
+      width: 100%; padding: 10px 14px; border-radius: 12px;
+      border: 3px solid #94a3b8; font-size: 15px; font-weight: 700;
+      outline: none; text-align: center; margin-bottom: 12px;
+      color: #0f172a; background: #ffffff;
+    }
+    .name-input:focus { border-color: #00b2e1; }
+    .play-btn {
+      width: 100%; padding: 13px; border-radius: 14px;
+      border: 3px solid #0e7490; background: #00b2e1;
+      color: #ffffff; font-size: 18px; font-weight: 900;
+      cursor: pointer; letter-spacing: 0.5px;
+      box-shadow: 0 6px 0 #0e7490;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .play-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #0e7490; }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .hud-interactive { pointer-events: auto; }
+
+    #scorePanel {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      width: min(380px, 68vw);
+    }
+    #scoreText {
+      font-size: 14px; font-weight: 900; color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.75);
+    }
+    .xp-bar {
+      width: 100%; height: 14px; border-radius: 999px;
+      background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.4);
+      overflow: hidden;
+    }
+    #xpFill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #ffe869, #f59e0b);
+      transition: width 0.15s ease;
+    }
+
+    /* Stats */
+    #statsPanel {
+      position: fixed; bottom: 14px; left: 14px;
+      display: flex; flex-direction: column; gap: 4px;
+      width: 196px;
+    }
+    .stat-row {
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(15,23,42,0.78); border-radius: 8px;
+      padding: 4px 6px; border: 1.5px solid rgba(255,255,255,0.22);
+      cursor: pointer; transition: transform 0.08s ease;
+    }
+    .stat-row:hover { transform: scale(1.02); background: rgba(15,23,42,0.92); }
+    .stat-label { font-size: 10px; font-weight: 800; color: #fff; width: 76px; white-space: nowrap; }
+    .stat-pips { display: flex; gap: 2px; flex: 1; }
+    .pip { height: 8px; flex: 1; border-radius: 2px; background: rgba(255,255,255,0.18); }
+    .stat-plus {
+      width: 18px; height: 18px; border-radius: 4px; border: none;
+      background: #22c55e; color: #fff; font-weight: 900; font-size: 13px;
+      line-height: 18px; text-align: center; padding: 0; cursor: pointer;
+    }
+    #statPointsBadge {
+      font-size: 11px; font-weight: 900; color: #fde047;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.8); margin-bottom: 2px;
+    }
+
+    /* Evo bar */
+    #evoBar {
+      position: fixed; top: 12px; left: 12px;
+      display: flex; flex-wrap: wrap; gap: 6px; max-width: 60vw;
+    }
+    .evo-btn {
+      background: rgba(0, 178, 225, 0.92); border: 2.5px solid #0f172a;
+      border-radius: 10px; padding: 6px 10px; color: #fff;
+      font-size: 11px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 3px 0 #0f172a;
+      transition: transform 0.08s ease;
+    }
+    .evo-btn:hover { background: #38bdf8; transform: translateY(-1px); }
+
+    /* Top right controls & leaderboard */
+    #topRight {
+      position: fixed; top: 12px; right: 12px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    }
+    .mini-btn {
+      background: rgba(15,23,42,0.82); color: #fff;
+      border: 2px solid rgba(255,255,255,0.3); border-radius: 10px;
+      padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    #leaderboard {
+      background: rgba(15,23,42,0.72); border-radius: 10px;
+      padding: 8px 10px; width: 170px; color: #fff;
+      font-size: 11px; font-weight: 700;
+      border: 1.5px solid rgba(255,255,255,0.2);
+    }
+    .lb-title { text-align: center; font-weight: 900; font-size: 12px; margin-bottom: 4px; color: #fde047; }
+    .lb-row { display: flex; justify-content: space-between; gap: 6px; padding: 1px 0; }
+    .lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Death toast / respawn */
+    #deathOverlay {
+      position: fixed; inset: 0; z-index: 40; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(15,23,42,0.65); backdrop-filter: blur(3px);
+    }
+    .death-card {
+      background: #fff; border: 4px solid #ef4444; border-radius: 18px;
+      padding: 20px 26px; text-align: center; max-width: 340px; width: 90%;
+    }
+    .toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.88); color: #fde047;
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      border: 2px solid #eab308; pointer-events: none; z-index: 30;
+      opacity: 0; transition: opacity 0.25s ease;
+    }
+
+    /* Mobile joysticks */
+    .joy-base {
+      position: fixed; bottom: 26px; width: 110px; height: 110px;
+      border-radius: 50%; background: rgba(15,23,42,0.25);
+      border: 2px solid rgba(255,255,255,0.4); display: none;
+      touch-action: none; z-index: 20;
+    }
+    #moveJoy { left: 26px; }
+    #aimJoy { right: 26px; }
+    .joy-knob {
+      position: absolute; left: 50%; top: 50%;
+      width: 44px; height: 44px; margin: -22px 0 0 -22px;
+      border-radius: 50%; background: rgba(255,255,255,0.7);
+      border: 2px solid #0f172a;
+    }
+    @media (max-width: 768px) {
+      #statsPanel { width: 165px; bottom: 145px; }
+      .joy-base { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" style="display:none;">
+    <div id="evoBar" class="hud-interactive"></div>
+
+    <div id="topRight">
+      <div style="display:flex;gap:6px;">
+        <button id="openMenuBtn" class="mini-btn hud-interactive">⚙️ Fotos / Menú</button>
+        <button id="autoFireBtn" class="mini-btn hud-interactive">Auto-Fuego: OFF</button>
+      </div>
+      <div id="leaderboard">
+        <div class="lb-title">🏆 Ranking</div>
+        <div id="lbRows"></div>
+      </div>
+    </div>
+
+    <div id="statsPanel" class="hud-interactive">
+      <div id="statPointsBadge"></div>
+      <div id="statsList"></div>
+    </div>
+
+    <div id="scorePanel">
+      <div id="scoreText">Nv. 1 — 0 pts</div>
+      <div class="xp-bar"><div id="xpFill"></div></div>
+    </div>
+
+    <div id="moveJoy" class="joy-base hud-interactive"><div class="joy-knob" id="moveKnob"></div></div>
+    <div id="aimJoy" class="joy-base hud-interactive"><div class="joy-knob" id="aimKnob"></div></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Menú inicial -->
+  <div id="menuOverlay">
+    <div class="menu-card">
+      <h1 class="menu-title">DIEP.IO CLONE</h1>
+      <p class="menu-sub">Roblox Tanks • Decágono ★★ • Círculo Titán Nv. 80+ • 10 Bots</p>
+
+      <input id="playerNameInput" class="name-input" type="text" maxlength="16" placeholder="Tu nombre..." value="Jugador" />
+
+      <div class="photo-grid">
+        <label id="lblSquare" class="photo-btn" style="background:#fef9c3;border:2px solid #ca8a04;color:#854d0e;">
+          📷 Foto Cuadrado
+          <input id="squareImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblTriangle" class="photo-btn" style="background:#fee2e2;border:2px solid #dc2626;color:#991b1b;">
+          📷 Foto Triángulo
+          <input id="triangleImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblPentagon" class="photo-btn" style="background:#dbeafe;border:2px solid #2563eb;color:#1e40af;">
+          📷 Foto Pentágono
+          <input id="pentagonImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblOctagon" class="photo-btn" style="background:#cffafe;border:2px solid #0891b2;color:#155e75;">
+          📷 Foto Octágono
+          <input id="octagonImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblDecagon" class="photo-btn" style="background:#f3e8ff;border:2px solid #9333ea;color:#6b21a8;">
+          📷 Foto Decágono
+          <input id="decagonImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblPlayer" class="photo-btn" style="background:#e0f2fe;border:2px solid #0284c7;color:#075985;">
+          📷 Foto Tanque
+          <input id="playerImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblBot" class="photo-btn" style="background:#fef9c3;border:2px solid #eab308;color:#854d0e;">
+          📷 Foto Bots
+          <input id="botImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblTitan" class="photo-btn" style="background:#e2e8f0;border:2px solid #0f172a;color:#0f172a;">
+          📷 Foto Círculo Titán
+          <input id="titanImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+        <label id="lblFloor" class="photo-btn" style="background:#dcfce7;border:2px solid #16a34a;color:#166534;">
+          📷 Foto Fondo
+          <input id="floorImgInput" type="file" accept="image/*" style="display:none;">
+        </label>
+      </div>
+
+      <button id="playBtn" class="play-btn">JUGAR</button>
+      <p style="margin:10px 0 0;font-size:11px;color:#64748b;font-weight:700;">
+        PC: WASD / Flechas + Ratón (Clic para disparar, E = Auto-Fuego)
+      </p>
+    </div>
+  </div>
+
+  <!-- Pantalla de muerte -->
+  <div id="deathOverlay">
+    <div class="death-card">
+      <h2 style="margin:0 0 6px;color:#dc2626;font-weight:900;">¡Te destruyeron!</h2>
+      <p id="deathStats" style="margin:0 0 14px;color:#334155;font-weight:700;font-size:14px;"></p>
+      <button id="respawnBtn" class="play-btn">REAPARECER</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const WORLD_SIZE = 3200;
+      const BOT_TARGET = 10;
+      const MAX_SHAPES = 180;
+
+      // Imágenes personalizadas independientes (con guardado en localStorage)
+      const STORAGE_KEYS = {
+        square: 'diep_img_square',
+        triangle: 'diep_img_triangle',
+        pentagon: 'diep_img_pentagon',
+        octagon: 'diep_img_octagon',
+        decagon: 'diep_img_decagon',
+        player: 'diep_img_player',
+        bot: 'diep_img_bot',
+        titan: 'diep_img_titan',
+        floor: 'diep_img_floor',
+      };
+
+      const squareImg = new Image(); let squareImgLoaded = false;
+      squareImg.onload = () => { squareImgLoaded = true; document.getElementById('lblSquare').classList.add('loaded'); };
+
+      const triangleImg = new Image(); let triangleImgLoaded = false;
+      triangleImg.onload = () => { triangleImgLoaded = true; document.getElementById('lblTriangle').classList.add('loaded'); };
+
+      const pentagonImg = new Image(); let pentagonImgLoaded = false;
+      pentagonImg.onload = () => { pentagonImgLoaded = true; document.getElementById('lblPentagon').classList.add('loaded'); };
+
+      const octagonImg = new Image(); let octagonImgLoaded = false;
+      octagonImg.onload = () => { octagonImgLoaded = true; document.getElementById('lblOctagon').classList.add('loaded'); };
+
+      const decagonImg = new Image(); let decagonImgLoaded = false;
+      decagonImg.onload = () => { decagonImgLoaded = true; document.getElementById('lblDecagon').classList.add('loaded'); };
+
+      const playerImg = new Image(); let playerImgLoaded = false;
+      playerImg.onload = () => { playerImgLoaded = true; document.getElementById('lblPlayer').classList.add('loaded'); };
+
+      const botImg = new Image(); let botImgLoaded = false;
+      botImg.onload = () => { botImgLoaded = true; document.getElementById('lblBot').classList.add('loaded'); };
+
+      const titanImg = new Image(); let titanImgLoaded = false;
+      titanImg.onload = () => { titanImgLoaded = true; document.getElementById('lblTitan').classList.add('loaded'); };
+
+      const floorImg = new Image(); let floorImgLoaded = false;
+      floorImg.onload = () => {
+        floorImgLoaded = floorImg.naturalWidth > 0 && floorImg.naturalHeight > 0;
+        if (floorImgLoaded) {
+          document.getElementById('lblFloor').classList.add('loaded');
+        }
+      };
+      floorImg.onerror = () => {
+        floorImgLoaded = false;
+        document.getElementById('lblFloor').classList.remove('loaded');
+      };
+
+      function restoreSavedImages() {
+        const map = [
+          [STORAGE_KEYS.square, squareImg],
+          [STORAGE_KEYS.triangle, triangleImg],
+          [STORAGE_KEYS.pentagon, pentagonImg],
+          [STORAGE_KEYS.octagon, octagonImg],
+          [STORAGE_KEYS.decagon, decagonImg],
+          [STORAGE_KEYS.player, playerImg],
+          [STORAGE_KEYS.bot, botImg],
+          [STORAGE_KEYS.titan, titanImg],
+          [STORAGE_KEYS.floor, floorImg],
+        ];
+        for (const [key, imgObj] of map) {
+          try {
+            const saved = localStorage.getItem(key);
+            if (saved) imgObj.src = saved;
+          } catch (_) {}
+        }
+      }
+
+      function bindImageInput(inputId, imgObj, storageKey, labelMsg) {
+        const el = document.getElementById(inputId);
+        if (!el) return;
+        el.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const dataUrl = ev.target.result;
+            imgObj.src = dataUrl;
+            try {
+              localStorage.setItem(storageKey, dataUrl);
+            } catch (_) {
+              showToast('Imagen muy pesada para guardar permanente');
+            }
+            showToast(labelMsg);
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      bindImageInput('squareImgInput', squareImg, STORAGE_KEYS.square, 'Foto del Cuadrado guardada');
+      bindImageInput('triangleImgInput', triangleImg, STORAGE_KEYS.triangle, 'Foto del Triángulo guardada');
+      bindImageInput('pentagonImgInput', pentagonImg, STORAGE_KEYS.pentagon, 'Foto del Pentágono guardada');
+      bindImageInput('octagonImgInput', octagonImg, STORAGE_KEYS.octagon, 'Foto del Octágono guardada');
+      bindImageInput('decagonImgInput', decagonImg, STORAGE_KEYS.decagon, 'Foto del Decágono guardada');
+      bindImageInput('playerImgInput', playerImg, STORAGE_KEYS.player, 'Foto de tu Tanque guardada');
+      bindImageInput('botImgInput', botImg, STORAGE_KEYS.bot, 'Foto de los Bots guardada');
+      bindImageInput('titanImgInput', titanImg, STORAGE_KEYS.titan, 'Foto del Círculo Titán guardada');
+      bindImageInput('floorImgInput', floorImg, STORAGE_KEYS.floor, 'Foto del Fondo guardada');
+      restoreSavedImages();
+
+      // Utilidades
+      function rand(min, max) { return Math.random() * (max - min) + min; }
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+      function xpForLevel(lvl) { return Math.floor(25 + lvl * 28 + Math.pow(lvl, 1.45) * 8); }
+      function createStats() { return [0, 0, 0, 0, 0, 0, 0, 0]; }
+
+      const STAT_DEFS = [
+        { name: 'Regen Vida', color: '#f9a8d4' },
+        { name: 'Vida Máx', color: '#c084fc' },
+        { name: 'Daño Cuerpo', color: '#a855f7' },
+        { name: 'Vel. Bala', color: '#60a5fa' },
+        { name: 'Penetración', color: '#fde047' },
+        { name: 'Daño Bala', color: '#f87171' },
+        { name: 'Recarga', color: '#4ade80' },
+        { name: 'Vel. Mov.', color: '#22d3ee' },
+      ];
+
+      // Clases de tanques
+      const TANKS = {
+        basic: { name: 'Básico', minLvl: 1, next: ['twin', 'sniper', 'machine', 'flank'], barrels: [{ a: 0, w: 18, l: 38, y: 0 }] },
+        twin: { name: 'Twin', minLvl: 15, next: ['triple', 'quad'], barrels: [{ a: 0, w: 14, l: 38, y: -10 }, { a: 0, w: 14, l: 38, y: 10 }] },
+        sniper: { name: 'Sniper', minLvl: 15, next: ['destroyer', 'overlord'], barrels: [{ a: 0, w: 15, l: 50, y: 0 }], speedMul: 1.35, dmgMul: 1.35, reloadMul: 1.35 },
+        machine: { name: 'Machine Gun', minLvl: 15, next: ['destroyer', 'triple'], barrels: [{ a: 0, w: 22, l: 38, y: 0 }], reloadMul: 0.65, spread: 0.18 },
+        flank: { name: 'Flank Guard', minLvl: 15, next: ['triangle', 'quad'], barrels: [{ a: 0, w: 17, l: 38, y: 0 }, { a: Math.PI, w: 17, l: 32, y: 0 }] },
+        triple: { name: 'Triple Shot', minLvl: 30, next: ['penta'], barrels: [{ a: 0, w: 14, l: 38, y: 0 }, { a: -0.45, w: 14, l: 34, y: 0 }, { a: 0.45, w: 14, l: 34, y: 0 }] },
+        quad: { name: 'Quad Tank', minLvl: 30, next: ['octo'], barrels: [{ a: 0, w: 15, l: 36, y: 0 }, { a: Math.PI/2, w: 15, l: 36, y: 0 }, { a: Math.PI, w: 15, l: 36, y: 0 }, { a: -Math.PI/2, w: 15, l: 36, y: 0 }] },
+        triangle: { name: 'Tri-Angle', minLvl: 30, next: ['penta'], barrels: [{ a: 0, w: 16, l: 40, y: 0 }, { a: 2.55, w: 14, l: 32, y: 0 }, { a: -2.55, w: 14, l: 32, y: 0 }] },
+        destroyer: { name: 'Destroyer', minLvl: 30, next: ['annihilator'], barrels: [{ a: 0, w: 28, l: 40, y: 0 }], dmgMul: 2.4, bulletSize: 1.85, reloadMul: 1.75 },
+        overlord: { name: 'Overlord', minLvl: 30, next: [], barrels: [{ a: 0, w: 22, l: 30, y: 0 }, { a: Math.PI, w: 22, l: 30, y: 0 }], dmgMul: 1.4 },
+        penta: { name: 'Penta Shot', minLvl: 45, next: [], barrels: [{ a: 0, w: 13, l: 40, y: 0 }, { a: -0.35, w: 13, l: 36, y: 0 }, { a: 0.35, w: 13, l: 36, y: 0 }, { a: -0.72, w: 13, l: 32, y: 0 }, { a: 0.72, w: 13, l: 32, y: 0 }] },
+        octo: { name: 'Octo Tank', minLvl: 45, next: [], barrels: Array.from({ length: 8 }, (_, i) => ({ a: i * Math.PI / 4, w: 14, l: 36, y: 0 })) },
+        annihilator: { name: 'Annihilator', minLvl: 45, next: [], barrels: [{ a: 0, w: 34, l: 42, y: 0 }], dmgMul: 3.1, bulletSize: 2.2, reloadMul: 1.85 },
+      };
+
+      const state = {
+        running: false,
+        autoFire: false,
+        mouseDown: false,
+        mouseX: 0,
+        mouseY: 0,
+        keys: {},
+        moveVec: { x: 0, y: 0 },
+        aimVec: { x: 0, y: 0, active: false },
+        cam: { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 },
+        player: null,
+        bots: [],
+        shapes: [],
+        bullets: [],
+        particles: [],
+        lastUIKey: '',
+        lastEvoKey: '',
+        lbTimer: 0,
+        toastTimer: 0,
+      };
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+      }
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function createTankEntity(name, isPlayer, x, y) {
+        const lvl = isPlayer ? 1 : Math.floor(rand(15, 52));
+        return {
+          id: Math.random().toString(36).slice(2),
+          name, isPlayer,
+          x, y, vx: 0, vy: 0,
+          angle: 0, radius: 22,
+          tankId: 'basic',
+          level: lvl,
+          xp: 0, score: isPlayer ? 0 : Math.floor(lvl * 120 + rand(0, 600)),
+          stats: createStats(),
+          bonusPoints: 0,
+          spentPoints: 0,
+          hp: 100, maxHp: 100,
+          reloadTimer: 0,
+          hitFlash: 0,
+          overchargeTimer: 0,
+          aiTimer: rand(0.5, 2),
+          aiDir: rand(0, Math.PI * 2),
+          color: isPlayer ? '#00b2e1' : '#f14e54',
+          stroke: isPlayer ? '#0085a8' : '#b8373c',
+        };
+      }
+
+      function availableStatPoints(t) {
+        const fromLvl = Math.min(30, Math.max(0, t.level - 1));
+        return Math.max(0, Math.min(30, fromLvl + t.bonusPoints) - t.spentPoints);
+      }
+
+      function updateTankMaxHp(t) {
+        const oldMax = t.maxHp || 100;
+        t.maxHp = 100 + (t.level - 1) * 5 + t.stats[1] * 28;
+        if (t.hp > t.maxHp) t.hp = t.maxHp;
+        else if (t.maxHp > oldMax) t.hp += (t.maxHp - oldMax);
+        t.radius = 20 + Math.min(34, (t.level - 1) * 0.55);
+      }
+
+      function grantXp(t, amount) {
+        t.xp += amount;
+        t.score += Math.floor(amount);
+        while (t.level < 120 && t.xp >= xpForLevel(t.level)) {
+          t.xp -= xpForLevel(t.level);
+          t.level++;
+          updateTankMaxHp(t);
+          if (!t.isPlayer) upgradeBot(t);
+        }
+      }
+
+      function upgradeBot(b) {
+        while (availableStatPoints(b) > 0) {
+          const pool = [1, 3, 4, 5, 6, 7];
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          if (b.stats[pick] < 7) {
+            b.stats[pick]++;
+            b.spentPoints++;
+            updateTankMaxHp(b);
+          } else {
+            break;
+          }
+        }
+        while (true) {
+          const def = TANKS[b.tankId] || TANKS.basic;
+          const options = (def.next || []).filter(id => b.level >= TANKS[id].minLvl);
+          if (options.length === 0) break;
+          b.tankId = options[Math.floor(Math.random() * options.length)];
+        }
+      }
+
+      function spawnShape(forceKind) {
+        if (state.shapes.length >= MAX_SHAPES) return;
+        let kind = forceKind;
+        if (!kind) {
+          const r = Math.random();
+          if (r < 0.009) kind = 'titan';
+          else if (r < 0.025) kind = 'decagon';
+          else if (r < 0.06) kind = 'octagon';
+          else if (r < 0.14) kind = 'pentagon';
+          else if (r < 0.42) kind = 'triangle';
+          else kind = 'square';
+        }
+        const inNest = kind === 'titan' || kind === 'decagon' || kind === 'octagon';
+        const cx = WORLD_SIZE / 2, cy = WORLD_SIZE / 2;
+        const x = inNest ? clamp(cx + rand(-550, 550), 120, WORLD_SIZE - 120) : rand(80, WORLD_SIZE - 80);
+        const y = inNest ? clamp(cy + rand(-550, 550), 120, WORLD_SIZE - 120) : rand(80, WORLD_SIZE - 80);
+
+        const defs = {
+          square:   { sides: 4,  r: 16, hp: 18,   xp: 18,   color: '#ffe869', stroke: '#c7b240' },
+          triangle: { sides: 3,  r: 18, hp: 42,   xp: 40,   color: '#fc7677', stroke: '#bd5253' },
+          pentagon: { sides: 5,  r: 25, hp: 135,  xp: 145,  color: '#768dfc', stroke: '#5265bd' },
+          octagon:  { sides: 8,  r: 38, hp: 850,  xp: 1100, color: '#06b6d4', stroke: '#0e7490' },
+          decagon:  { sides: 10, r: 48, hp: 2200, xp: 3200, color: '#a855f7', stroke: '#eab308' },
+          titan:    { sides: 0,  r: 72, hp: 6500, xp: 8500, color: '#334155', stroke: '#0f172a' },
+        };
+        const d = defs[kind];
+        state.shapes.push({
+          kind, sides: d.sides, x, y, vx: 0, vy: 0,
+          radius: d.r, angle: rand(0, Math.PI * 2),
+          rotSpeed: rand(-0.004, 0.004),
+          hp: d.hp, maxHp: d.hp, xp: d.xp,
+          color: d.color, stroke: d.stroke,
+          hitFlash: 0,
+        });
+      }
+
+      function initWorld() {
+        state.shapes = [];
+        state.bullets = [];
+        state.particles = [];
+        state.bots = [];
+        const name = (document.getElementById('playerNameInput').value || 'Jugador').trim();
+        state.player = createTankEntity(name, true, WORLD_SIZE / 2 + rand(-300, 300), WORLD_SIZE / 2 + rand(-300, 300));
+        updateTankMaxHp(state.player);
+        state.cam.x = state.player.x;
+        state.cam.y = state.player.y;
+
+        for (let i = 0; i < BOT_TARGET; i++) {
+          const b = createTankEntity('Bot ' + (i + 1), false, rand(150, WORLD_SIZE - 150), rand(150, WORLD_SIZE - 150));
+          updateTankMaxHp(b);
+          upgradeBot(b);
+          state.bots.push(b);
+        }
+        spawnShape('titan');
+        spawnShape('decagon');
+        spawnShape('decagon');
+        for (let i = 0; i < 4; i++) spawnShape('octagon');
+        while (state.shapes.length < MAX_SHAPES) spawnShape();
+
+        state.lastUIKey = '';
+        state.lastEvoKey = '';
+        renderStatsUI(true);
+        renderEvoBar(true);
+      }
+
+      function fireBarrels(t) {
+        const def = TANKS[t.tankId] || TANKS.basic;
+        const speedMul = def.speedMul || 1;
+        const dmgMul = def.dmgMul || 1;
+        const sizeMul = def.bulletSize || 1;
+        const spread = def.spread || 0.03;
+
+        const baseBulletSpeed = t.isPlayer
+          ? (6.4 + t.stats[3] * 0.45) * speedMul
+          : (4.2 + t.stats[3] * 0.25) * speedMul;
+
+        for (const b of def.barrels) {
+          const worldAngle = t.angle + b.a + rand(-spread, spread);
+          const yOff = (b.y || 0) * (t.radius / 22);
+          const cos = Math.cos(t.angle + b.a);
+          const sin = Math.sin(t.angle + b.a);
+          const barrelLen = b.l * (t.radius / 22);
+          const barrelWidth = b.w * (t.radius / 22);
+          const sx = t.x + cos * (barrelLen * 0.9) - sin * yOff;
+          const sy = t.y + sin * (barrelLen * 0.9) + cos * yOff;
+
+          const levelFactor = 1 + Math.min(t.level, 120) * 0.015;
+          const dmg = (11 + t.stats[5] * 3.8) * levelFactor * dmgMul * (t.overchargeTimer > 0 ? 1.35 : 1);
+          const life = 1.65;
+          state.bullets.push({
+            owner: t,
+            x: sx, y: sy,
+            vx: Math.cos(worldAngle) * baseBulletSpeed,
+            vy: Math.sin(worldAngle) * baseBulletSpeed,
+            radius: Math.max(5, (barrelWidth * 0.48) * sizeMul),
+            dmg,
+            hp: 1 + t.stats[4] * 0.7,
+            life,
+            color: t.color,
+            stroke: t.stroke,
+          });
+          t.vx -= Math.cos(worldAngle) * 0.25;
+          t.vy -= Math.sin(worldAngle) * 0.25;
+        }
+      }
+
+      function renderStatsUI(force) {
+        const p = state.player;
+        if (!p) return;
+        const pts = availableStatPoints(p);
+        const key = pts + ':' + p.stats.join(',');
+        if (!force && key === state.lastUIKey) return;
+        state.lastUIKey = key;
+
+        const badge = document.getElementById('statPointsBadge');
+        badge.textContent = pts > 0 ? `Puntos disponibles: ${pts}` : '';
+
+        const list = document.getElementById('statsList');
+        list.innerHTML = '';
+        if (pts === 0 && p.spentPoints === 0) return;
+
+        STAT_DEFS.forEach((def, idx) => {
+          const val = p.stats[idx];
+          const row = document.createElement('div');
+          row.className = 'stat-row';
+          row.innerHTML = `
+            <span class="stat-label">${def.name}</span>
+            <div class="stat-pips">
+              ${Array.from({ length: 7 }, (_, i) => `<div class="pip" style="background:${i < val ? def.color : 'rgba(255,255,255,0.18)'}"></div>`).join('')}
+            </div>
+            <button class="stat-plus" style="opacity:${pts > 0 && val < 7 ? 1 : 0.3}">+</button>
+          `;
+          row.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (availableStatPoints(p) > 0 && p.stats[idx] < 7) {
+              p.stats[idx]++;
+              p.spentPoints++;
+              updateTankMaxHp(p);
+              renderStatsUI(true);
+            }
+          });
+          list.appendChild(row);
+        });
+      }
+
+      function renderEvoBar(force) {
+        const p = state.player;
+        if (!p) return;
+        const def = TANKS[p.tankId] || TANKS.basic;
+        const options = (def.next || []).filter(id => p.level >= TANKS[id].minLvl);
+        const key = p.tankId + ':' + options.join(',');
+        if (!force && key === state.lastEvoKey) return;
+        state.lastEvoKey = key;
+
+        const bar = document.getElementById('evoBar');
+        bar.innerHTML = '';
+        options.forEach(id => {
+          const btn = document.createElement('button');
+          btn.className = 'evo-btn';
+          btn.textContent = '⬆ ' + TANKS[id].name;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            p.tankId = id;
+            showToast(`¡Evolucionaste a ${TANKS[id].name}!`);
+            renderEvoBar(true);
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function drawPolygon(context, x, y, r, sides, angle) {
+        context.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const a = angle + (i * Math.PI * 2) / sides;
+          const px = x + Math.cos(a) * r;
+          const py = y + Math.sin(a) * r;
+          if (i === 0) context.moveTo(px, py);
+          else context.lineTo(px, py);
+        }
+        context.closePath();
+      }
+
+      function update(dt) {
+        const p = state.player;
+        if (!p) return;
+
+        let mx = 0, my = 0;
+        if (state.keys['w'] || state.keys['arrowup']) my -= 1;
+        if (state.keys['s'] || state.keys['arrowdown']) my += 1;
+        if (state.keys['a'] || state.keys['arrowleft']) mx -= 1;
+        if (state.keys['d'] || state.keys['arrowright']) mx += 1;
+        if (Math.hypot(state.moveVec.x, state.moveVec.y) > 0.1) {
+          mx = state.moveVec.x; my = state.moveVec.y;
+        }
+        const mLen = Math.hypot(mx, my);
+        if (mLen > 0) { mx /= mLen; my /= mLen; }
+
+        const playerSpeed = 1.15 + p.stats[7] * 0.08;
+        p.vx += mx * 0.14 * playerSpeed;
+        p.vy += my * 0.14 * playerSpeed;
+        p.vx *= 0.92;
+        p.vy *= 0.92;
+        p.x = clamp(p.x + p.vx, p.radius, WORLD_SIZE - p.radius);
+        p.y = clamp(p.y + p.vy, p.radius, WORLD_SIZE - p.radius);
+
+        if (state.aimVec.active) {
+          p.angle = Math.atan2(state.aimVec.y, state.aimVec.x);
+        } else {
+          const sx = window.innerWidth / 2 + (p.x - state.cam.x);
+          const sy = window.innerHeight / 2 + (p.y - state.cam.y);
+          p.angle = Math.atan2(state.mouseY - sy, state.mouseX - sx);
+        }
+
+        const pDef = TANKS[p.tankId] || TANKS.basic;
+        const pReload = Math.max(0.11, (0.34 - p.stats[6] * 0.03) * (pDef.reloadMul || 1) * (p.overchargeTimer > 0 ? 0.7 : 1));
+        if (p.reloadTimer > 0) p.reloadTimer -= dt;
+        if ((state.mouseDown || state.autoFire || state.aimVec.active) && p.reloadTimer <= 0) {
+          fireBarrels(p);
+          p.reloadTimer = pReload;
+        }
+
+        if (p.overchargeTimer > 0) p.overchargeTimer -= dt;
+        if (p.hitFlash > 0) p.hitFlash -= dt;
+        p.hp = Math.min(p.maxHp, p.hp + (0.6 + p.stats[0] * 0.5) * dt);
+
+        for (const b of state.bots) {
+          b.aiTimer -= dt;
+          if (b.aiTimer <= 0) {
+            b.aiTimer = rand(1.2, 3.0);
+            b.aiDir = rand(0, Math.PI * 2);
+          }
+          let target = null, bestD = 420;
+          const dp = Math.hypot(p.x - b.x, p.y - b.y);
+          if (dp < bestD) { bestD = dp; target = p; }
+          if (!target) {
+            for (const s of state.shapes) {
+              const d = Math.hypot(s.x - b.x, s.y - b.y);
+              if (d < bestD) { bestD = d; target = s; }
+            }
+          }
+          let bx = Math.cos(b.aiDir), by = Math.sin(b.aiDir);
+          if (target) {
+            b.angle = Math.atan2(target.y - b.y, target.x - b.x);
+            if (b.reloadTimer <= 0) {
+              fireBarrels(b);
+              b.reloadTimer = 0.72;
+            }
+            if (bestD < 180) { bx = -Math.cos(b.angle); by = -Math.sin(b.angle); }
+          } else {
+            b.angle = b.aiDir;
+          }
+          b.vx += bx * 0.08;
+          b.vy += by * 0.08;
+          b.vx *= 0.92;
+          b.vy *= 0.92;
+          b.x = clamp(b.x + b.vx, b.radius, WORLD_SIZE - b.radius);
+          b.y = clamp(b.y + b.vy, b.radius, WORLD_SIZE - b.radius);
+          if (b.reloadTimer > 0) b.reloadTimer -= dt;
+          if (b.hitFlash > 0) b.hitFlash -= dt;
+          b.hp = Math.min(b.maxHp, b.hp + 0.5 * dt);
+        }
+
+        for (const s of state.shapes) {
+          s.x = clamp(s.x + s.vx, s.radius, WORLD_SIZE - s.radius);
+          s.y = clamp(s.y + s.vy, s.radius, WORLD_SIZE - s.radius);
+          s.vx *= 0.90;
+          s.vy *= 0.90;
+          s.angle += s.rotSpeed;
+          if (s.hitFlash > 0) s.hitFlash -= dt;
+        }
+
+        const allTanksForCollision = [p, ...state.bots];
+        for (let ti = allTanksForCollision.length - 1; ti >= 0; ti--) {
+          const t = allTanksForCollision[ti];
+          for (let si = state.shapes.length - 1; si >= 0; si--) {
+            const s = state.shapes[si];
+            const dx = t.x - s.x;
+            const dy = t.y - s.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = t.radius + s.radius;
+            if (dist > 0 && dist < minDist) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = minDist - dist;
+
+              const tankPush = s.kind === 'titan' ? 0.92 : (s.kind === 'decagon' ? 0.8 : 0.65);
+              t.x = clamp(t.x + nx * overlap * tankPush, t.radius, WORLD_SIZE - t.radius);
+              t.y = clamp(t.y + ny * overlap * tankPush, t.radius, WORLD_SIZE - t.radius);
+              s.x = clamp(s.x - nx * overlap * (1 - tankPush), s.radius, WORLD_SIZE - s.radius);
+              s.y = clamp(s.y - ny * overlap * (1 - tankPush), s.radius, WORLD_SIZE - s.radius);
+
+              t.vx += nx * 1.15;
+              t.vy += ny * 1.15;
+              s.vx -= nx * 0.45;
+              s.vy -= ny * 0.45;
+
+              const shapeContactDmg = s.kind === 'titan' ? 120 : (s.kind === 'decagon' ? 70 : (s.kind === 'octagon' ? 45 : 24));
+              const tankBodyDmg = 28 + t.stats[2] * 14 + t.level * 1.2;
+              t.hp -= shapeContactDmg * dt * 2.5;
+              t.hitFlash = 0.08;
+              s.hp -= tankBodyDmg * dt * 2.5;
+              s.hitFlash = 0.08;
+
+              if (s.hp <= 0) {
+                grantXp(t, s.xp);
+                if (s.kind === 'titan') {
+                  t.bonusPoints += 12; t.level += 12; t.score += 6000; t.overchargeTimer = 14;
+                  updateTankMaxHp(t);
+                  if (t.isPlayer) showToast('¡CÍRCULO TITÁN DESTRUIDO! +12 Nv / +12 Pts');
+                  spawnShape('titan');
+                } else if (s.kind === 'decagon') {
+                  t.bonusPoints += 7; t.level += 6; t.score += 2800; t.overchargeTimer = 10;
+                  updateTankMaxHp(t);
+                  if (t.isPlayer) showToast('¡DECÁGONO DESTRUIDO! +6 Nv / +7 Pts');
+                  spawnShape('decagon');
+                } else if (s.kind === 'octagon') {
+                  t.bonusPoints += 3; t.level += 3;
+                  updateTankMaxHp(t);
+                  if (t.isPlayer) showToast('¡OCTÁGONO DESTRUIDO! +3 Nv / +3 Pts');
+                  spawnShape('octagon');
+                } else {
+                  spawnShape();
+                }
+                state.shapes.splice(si, 1);
+              }
+
+              if (t.hp <= 0) {
+                if (t.isPlayer) {
+                  state.running = false;
+                  document.getElementById('deathStats').textContent = `Nivel ${p.level} • ${p.score} pts`;
+                  document.getElementById('deathOverlay').style.display = 'flex';
+                  return;
+                } else {
+                  const idx = state.bots.indexOf(t);
+                  if (idx !== -1) state.bots.splice(idx, 1);
+                  const nb = createTankEntity(t.name, false, rand(150, WORLD_SIZE - 150), rand(150, WORLD_SIZE - 150));
+                  updateTankMaxHp(nb);
+                  upgradeBot(nb);
+                  state.bots.push(nb);
+                }
+                break;
+              }
+            }
+          }
+        }
+
+        const allTanks = [p, ...state.bots];
+        for (let i = state.bullets.length - 1; i >= 0; i--) {
+          const bl = state.bullets[i];
+          bl.x += bl.vx;
+          bl.y += bl.vy;
+          bl.life -= dt;
+          if (bl.life <= 0 || bl.x < 0 || bl.y < 0 || bl.x > WORLD_SIZE || bl.y > WORLD_SIZE) {
+            state.bullets.splice(i, 1);
+            continue;
+          }
+
+          let removed = false;
+          for (let j = state.shapes.length - 1; j >= 0; j--) {
+            const s = state.shapes[j];
+            if (Math.hypot(bl.x - s.x, bl.y - s.y) < bl.radius + s.radius) {
+              let finalDmg = bl.dmg;
+              if (s.kind === 'titan') {
+                const lvl = bl.owner.level;
+                if (lvl < 25) finalDmg *= 0.08;
+                else if (lvl < 45) finalDmg *= 0.35;
+                else finalDmg *= 1.65;
+              }
+              s.hp -= finalDmg;
+              s.hitFlash = 0.08;
+              s.vx += bl.vx * 0.015;
+              s.vy += bl.vy * 0.015;
+
+              bl.hp -= 1;
+              if (s.hp <= 0) {
+                grantXp(bl.owner, s.xp);
+                if (s.kind === 'titan') {
+                  bl.owner.bonusPoints += 12;
+                  bl.owner.level += 12;
+                  bl.owner.score += 6000;
+                  bl.owner.overchargeTimer = 14;
+                  updateTankMaxHp(bl.owner);
+                  if (bl.owner.isPlayer) showToast('¡CÍRCULO TITÁN DESTRUIDO! +12 Nv / +12 Pts');
+                  spawnShape('titan');
+                } else if (s.kind === 'decagon') {
+                  bl.owner.bonusPoints += 7;
+                  bl.owner.level += 6;
+                  bl.owner.score += 2800;
+                  bl.owner.overchargeTimer = 10;
+                  updateTankMaxHp(bl.owner);
+                  if (bl.owner.isPlayer) showToast('¡DECÁGONO DESTRUIDO! +6 Nv / +7 Pts');
+                  spawnShape('decagon');
+                } else if (s.kind === 'octagon') {
+                  bl.owner.bonusPoints += 3;
+                  bl.owner.level += 3;
+                  updateTankMaxHp(bl.owner);
+                  if (bl.owner.isPlayer) showToast('¡OCTÁGONO DESTRUIDO! +3 Nv / +3 Pts');
+                  spawnShape('octagon');
+                } else {
+                  spawnShape();
+                }
+                state.shapes.splice(j, 1);
+              }
+              if (bl.hp <= 0) { state.bullets.splice(i, 1); removed = true; break; }
+            }
+          }
+          if (removed) continue;
+
+          for (let j = allTanks.length - 1; j >= 0; j--) {
+            const t = allTanks[j];
+            if (t === bl.owner) continue;
+            if (Math.hypot(bl.x - t.x, bl.y - t.y) < bl.radius + t.radius) {
+              t.hp -= bl.dmg;
+              t.hitFlash = 0.08;
+              bl.hp -= 1;
+              if (t.hp <= 0) {
+                grantXp(bl.owner, 180 + t.score * 0.45);
+                if (t.isPlayer) {
+                  const gained = Math.max(1, Math.floor(p.level * 0.5));
+                  bl.owner.level = Math.min(120, bl.owner.level + gained);
+                  bl.owner.bonusPoints = Math.min(12, bl.owner.bonusPoints + Math.max(1, Math.floor(gained * 0.4)));
+                  updateTankMaxHp(bl.owner);
+                  upgradeBot(bl.owner);
+                  state.running = false;
+                  document.getElementById('deathStats').textContent = `Nivel ${p.level} • ${p.score} pts`;
+                  document.getElementById('deathOverlay').style.display = 'flex';
+                  return;
+                } else {
+                  if (bl.owner && bl.owner.isPlayer && t.level >= 20) {
+                    const gainedLvl = Math.max(1, Math.floor(t.level * 0.5));
+                    const bonusPts = Math.max(2, Math.floor(t.level * 0.2));
+                    bl.owner.level = Math.min(120, bl.owner.level + gainedLvl);
+                    bl.owner.bonusPoints = Math.min(30, bl.owner.bonusPoints + bonusPts);
+                    bl.owner.score += t.level * 45;
+                    updateTankMaxHp(bl.owner);
+                    showToast(`¡Bot grande eliminado! +${gainedLvl} Nv / +${bonusPts} Pts`);
+                  }
+                  const idx = state.bots.indexOf(t);
+                  if (idx !== -1) state.bots.splice(idx, 1);
+                  const nb = createTankEntity(t.name, false, rand(150, WORLD_SIZE - 150), rand(150, WORLD_SIZE - 150));
+                  updateTankMaxHp(nb);
+                  upgradeBot(nb);
+                  state.bots.push(nb);
+                }
+              }
+              if (bl.hp <= 0) { state.bullets.splice(i, 1); break; }
+            }
+          }
+        }
+
+        state.cam.x += (p.x - state.cam.x) * 0.14;
+        state.cam.y += (p.y - state.cam.y) * 0.14;
+
+        document.getElementById('scoreText').textContent = `Nv. ${p.level} (${TANKS[p.tankId].name}) — ${p.score} pts`;
+        document.getElementById('xpFill').style.width = `${Math.min(100, (p.xp / xpForLevel(p.level)) * 100)}%`;
+        renderStatsUI(false);
+        renderEvoBar(false);
+
+        state.lbTimer -= dt;
+        if (state.lbTimer <= 0) {
+          state.lbTimer = 0.5;
+          const ranked = [p, ...state.bots].sort((a, b) => b.score - a.score).slice(0, 6);
+          document.getElementById('lbRows').innerHTML = ranked.map((r, idx) =>
+            `<div class="lb-row" style="color:${r.isPlayer ? '#38bdf8' : '#e2e8f0'}">
+              <span class="lb-name">${idx === 0 ? '👑 ' : (idx + 1) + '. '}${r.name}</span>
+              <span>${r.score}</span>
+            </div>`
+          ).join('');
+        }
+      }
+
+      function drawTank(t) {
+        const def = TANKS[t.tankId] || TANKS.basic;
+        const scale = t.radius / 22;
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.rotate(t.angle);
+
+        for (const b of def.barrels) {
+          ctx.fillStyle = '#999999';
+          ctx.strokeStyle = '#555555';
+          ctx.lineWidth = Math.max(2.5, 3 * scale);
+          ctx.save();
+          ctx.rotate(b.a);
+          const bw = b.w * scale;
+          const bl = b.l * scale;
+          const by = (b.y || 0) * scale;
+          ctx.fillRect(0, by - bw / 2, bl, bw);
+          ctx.strokeRect(0, by - bw / 2, bl, bw);
+          ctx.restore();
+        }
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+        const useImg = t.isPlayer ? playerImgLoaded : botImgLoaded;
+        const imgObj = t.isPlayer ? playerImg : botImg;
+
+        if (useImg) {
+          ctx.save();
+          ctx.clip();
+          ctx.drawImage(imgObj, t.x - t.radius, t.y - t.radius, t.radius * 2, t.radius * 2);
+          if (t.hitFlash > 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.fillRect(t.x - t.radius, t.y - t.radius, t.radius * 2, t.radius * 2);
+          }
+          ctx.restore();
+        } else {
+          ctx.fillStyle = t.hitFlash > 0 ? '#ffffff' : t.color;
+          ctx.fill();
+        }
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = t.stroke;
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${t.name} (Nv.${t.level})`, t.x, t.y - t.radius - 10);
+
+        if (t.hp < t.maxHp) {
+          const bw = t.radius * 2.1;
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillRect(t.x - bw / 2, t.y + t.radius + 7, bw, 6);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(t.x - bw / 2 + 1, t.y + t.radius + 8, (bw - 2) * Math.max(0, t.hp / t.maxHp), 4);
+        }
+      }
+
+      function draw() {
+        const w = window.innerWidth, h = window.innerHeight;
+        ctx.fillStyle = '#cdcdcd';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.translate(w / 2 - state.cam.x, h / 2 - state.cam.y);
+
+        if (floorImgLoaded && floorImg.complete && floorImg.naturalWidth > 0) {
+          ctx.drawImage(floorImg, 0, 0, WORLD_SIZE, WORLD_SIZE);
+        }
+
+        const step = 40;
+        const startX = Math.floor((state.cam.x - w / 2) / step) * step;
+        const endX = state.cam.x + w / 2 + step;
+        const startY = Math.floor((state.cam.y - h / 2) / step) * step;
+        const endY = state.cam.y + h / 2 + step;
+
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        ctx.lineWidth = 1;
+        for (let x = startX; x <= endX; x += step) { ctx.moveTo(x, startY); ctx.lineTo(x, endY); }
+        for (let y = startY; y <= endY; y += step) { ctx.moveTo(startX, y); ctx.lineTo(endX, y); }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+        for (const s of state.shapes) {
+          if (s.kind === 'titan') {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+            if (titanImgLoaded) {
+              ctx.save();
+              ctx.clip();
+              ctx.drawImage(titanImg, s.x - s.radius, s.y - s.radius, s.radius * 2, s.radius * 2);
+              if (s.hitFlash > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.45)';
+                ctx.fillRect(s.x - s.radius, s.y - s.radius, s.radius * 2, s.radius * 2);
+              }
+              ctx.restore();
+            } else {
+              ctx.fillStyle = s.hitFlash > 0 ? '#ffffff' : s.color;
+              ctx.fill();
+            }
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = s.stroke;
+            ctx.stroke();
+            ctx.fillStyle = '#fde047';
+            ctx.font = '900 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('TITÁN Nv.80+', s.x, s.y - s.radius - 10);
+          } else {
+            drawPolygon(ctx, s.x, s.y, s.radius, s.sides, s.angle);
+            let shapeImg = null;
+            let shapeImgReady = false;
+            if (s.kind === 'square') { shapeImg = squareImg; shapeImgReady = squareImgLoaded; }
+            else if (s.kind === 'triangle') { shapeImg = triangleImg; shapeImgReady = triangleImgLoaded; }
+            else if (s.kind === 'pentagon') { shapeImg = pentagonImg; shapeImgReady = pentagonImgLoaded; }
+            else if (s.kind === 'octagon') { shapeImg = octagonImg; shapeImgReady = octagonImgLoaded; }
+            else if (s.kind === 'decagon') { shapeImg = decagonImg; shapeImgReady = decagonImgLoaded; }
+
+            if (shapeImg && shapeImgReady) {
+              ctx.save();
+              ctx.clip();
+              ctx.drawImage(shapeImg, s.x - s.radius, s.y - s.radius, s.radius * 2, s.radius * 2);
+              if (s.hitFlash > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.45)';
+                ctx.fillRect(s.x - s.radius, s.y - s.radius, s.radius * 2, s.radius * 2);
+              }
+              ctx.restore();
+            } else {
+              ctx.fillStyle = s.hitFlash > 0 ? '#ffffff' : s.color;
+              ctx.fill();
+            }
+            ctx.lineWidth = s.kind === 'decagon' ? 4.5 : 3;
+            ctx.strokeStyle = s.stroke;
+            ctx.stroke();
+          }
+
+          if (s.hp < s.maxHp) {
+            const bw = s.radius * 1.9;
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(s.x - bw / 2, s.y + s.radius + 6, bw, 6);
+            ctx.fillStyle = s.kind === 'titan' ? '#ef4444' : '#4ade80';
+            ctx.fillRect(s.x - bw / 2 + 1, s.y + s.radius + 7, (bw - 2) * Math.max(0, s.hp / s.maxHp), 4);
+          }
+        }
+
+        for (const bl of state.bullets) {
+          ctx.beginPath();
+          ctx.arc(bl.x, bl.y, bl.radius, 0, Math.PI * 2);
+          ctx.fillStyle = bl.color;
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = bl.stroke;
+          ctx.stroke();
+        }
+
+        for (const b of state.bots) drawTank(b);
+        if (state.player) drawTank(state.player);
+
+        ctx.restore();
+
+        const mm = 140, pad = 14;
+        const mx = w - mm - pad, my = h - mm - pad;
+        ctx.fillStyle = 'rgba(15,23,42,0.55)';
+        ctx.fillRect(mx, my, mm, mm);
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(mx, my, mm, mm);
+
+        for (const s of state.shapes) {
+          if (s.kind === 'titan' || s.kind === 'decagon') {
+            ctx.fillStyle = s.kind === 'titan' ? '#ffffff' : '#c084fc';
+            ctx.beginPath();
+            ctx.arc(mx + (s.x / WORLD_SIZE) * mm, my + (s.y / WORLD_SIZE) * mm, s.kind === 'titan' ? 4 : 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        for (const b of state.bots) {
+          ctx.fillStyle = '#f87171';
+          ctx.fillRect(mx + (b.x / WORLD_SIZE) * mm - 2, my + (b.y / WORLD_SIZE) * mm - 2, 4, 4);
+        }
+        if (state.player) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(mx + (state.player.x / WORLD_SIZE) * mm, my + (state.player.y / WORLD_SIZE) * mm, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const allForKing = state.player ? [state.player, ...state.bots] : [...state.bots];
+        if (allForKing.length > 0) {
+          let king = allForKing[0];
+          for (const tk of allForKing) if (tk.score > king.score) king = tk;
+          const kx = mx + (king.x / WORLD_SIZE) * mm;
+          const ky = my + (king.y / WORLD_SIZE) * mm;
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#713f12';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(kx, ky, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = 'bold 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('👑', kx, ky - 7);
+        }
+      }
+
+      let lastTs = performance.now();
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        try {
+          if (state.running) update(dt);
+          draw();
+        } catch (err) {
+          console.error(err);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        state.keys[k] = true;
+        if (k === 'e') {
+          state.autoFire = !state.autoFire;
+          document.getElementById('autoFireBtn').textContent = `Auto-Fuego: ${state.autoFire ? 'ON' : 'OFF'}`;
+        }
+      });
+      window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
+      canvas.addEventListener('mousemove', (e) => { state.mouseX = e.clientX; state.mouseY = e.clientY; });
+      canvas.addEventListener('mousedown', (e) => { if (e.button === 0) state.mouseDown = true; });
+      window.addEventListener('mouseup', () => { state.mouseDown = false; });
+
+      function bindJoystick(baseId, knobId, vec, isAim) {
+        const base = document.getElementById(baseId);
+        const knob = document.getElementById(knobId);
+        let tid = null;
+        function move(touch) {
+          const r = base.getBoundingClientRect();
+          const dx = touch.clientX - (r.left + r.width / 2);
+          const dy = touch.clientY - (r.top + r.height / 2);
+          const max = r.width / 2 - 10;
+          const dist = Math.hypot(dx, dy);
+          const nx = dist > max ? dx / dist : dx / max;
+          const ny = dist > max ? dy / dist : dy / max;
+          knob.style.transform = `translate(${nx * max}px, ${ny * max}px)`;
+          vec.x = nx; vec.y = ny;
+          if (isAim) vec.active = dist > 8;
+        }
+        base.addEventListener('touchstart', (e) => { e.preventDefault(); tid = e.changedTouches[0].identifier; move(e.changedTouches[0]); });
+        base.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          for (const t of e.changedTouches) if (t.identifier === tid) move(t);
+        });
+        base.addEventListener('touchend', () => {
+          tid = null; vec.x = 0; vec.y = 0;
+          if (isAim) vec.active = false;
+          knob.style.transform = 'translate(0, 0)';
+        });
+      }
+      bindJoystick('moveJoy', 'moveKnob', state.moveVec, false);
+      bindJoystick('aimJoy', 'aimKnob', state.aimVec, true);
+
+      document.getElementById('playBtn').addEventListener('click', () => {
+        document.getElementById('menuOverlay').style.display = 'none';
+        document.getElementById('hud').style.display = 'block';
+        if (!state.player) initWorld();
+        state.running = true;
+      });
+      document.getElementById('openMenuBtn').addEventListener('click', () => {
+        document.getElementById('menuOverlay').style.display = 'flex';
+      });
+      document.getElementById('autoFireBtn').addEventListener('click', () => {
+        state.autoFire = !state.autoFire;
+        document.getElementById('autoFireBtn').textContent = `Auto-Fuego: ${state.autoFire ? 'ON' : 'OFF'}`;
+      });
+      document.getElementById('respawnBtn').addEventListener('click', () => {
+        document.getElementById('deathOverlay').style.display = 'none';
+        initWorld();
+        state.running = true;
+      });
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

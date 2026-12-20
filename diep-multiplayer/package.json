@@ -1,0 +1,13 @@
+{
+"name": "diep-io-multiplayer",
+"version": "1.0.0",
+"description": "Servidor multijugador con panel de admin y fotos de tanque por jugador",
+"main": "server.js",
+"scripts": {
+"start": "node server.js"
+},
+"dependencies": {
+"express": "^4.19.2",
+"socket.io": "^4.7.5"
+}
+}
