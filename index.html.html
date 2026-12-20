@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Diep.io Multiplayer — Admin & Tanks</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #cdcdcd;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    #menuOverlay {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); padding: 16px;
+    }
+    .card {
+      background: #f8fafc; border: 4px solid #334155; border-radius: 20px;
+      padding: 20px 24px; max-width: 520px; width: 100%; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    .title { margin: 0 0 6px; font-size: 26px; font-weight: 900; color: #0f172a; }
+    .sub { margin: 0 0 12px; font-size: 12px; font-weight: 700; color: #475569; }
+    .badge-role {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 900; margin-bottom: 12px;
+    }
+    .role-player { background: #e0f2fe; color: #0369a1; border: 1.5px solid #0284c7; }
+    .role-admin { background: #fef3c7; color: #92400e; border: 1.5px solid #d97706; }
+    .name-input {
+      width: 100%; padding: 10px 14px; border-radius: 12px;
+      border: 3px solid #94a3b8; font-size: 15px; font-weight: 700;
+      text-align: center; margin-bottom: 12px; color: #0f172a;
+    }
+    .photo-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+    .photo-btn {
+      cursor: pointer; padding: 7px 11px; border-radius: 10px;
+      font-weight: 800; font-size: 12px; border: 2px solid #334155; background: #fff;
+    }
+    .admin-box {
+      display: none; margin-bottom: 14px; padding: 12px; border-radius: 14px;
+      background: #fffbeb; border: 2px dashed #d97706; text-align: left;
+    }
+    .admin-box h3 { margin: 0 0 8px; font-size: 13px; color: #92400e; }
+    .admin-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+    .play-btn {
+      width: 100%; padding: 12px; border-radius: 14px; border: 3px solid #0e7490;
+      background: #00b2e1; color: #fff; font-size: 18px; font-weight: 900; cursor: pointer;
+    }
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+    .hud-btn {
+      pointer-events: auto; background: rgba(15,23,42,0.85); color: #fff;
+      border: 2px solid rgba(255,255,255,0.3); border-radius: 10px;
+      padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    #topBar { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; }
+    #lb {
+      position: fixed; top: 52px; right: 12px; width: 185px;
+      background: rgba(15,23,42,0.75); color: #fff; border-radius: 10px;
+      padding: 8px 10px; font-size: 11px; font-weight: 700;
+    }
+    #toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.9); color: #fde047; padding: 6px 14px;
+      border-radius: 999px; font-size: 12px; font-weight: 800; opacity: 0; transition: opacity 0.25s;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="toast"></div>
+
+  <div id="hud">
+    <div id="topBar">
+      <button id="menuBtn" class="hud-btn">⚙️ Menú</button>
+      <button id="autoBtn" class="hud-btn">Auto-Fuego: OFF</button>
+    </div>
+    <div id="lb">
+      <div style="text-align:center;color:#fde047;font-weight:900;margin-bottom:4px;">🏆 Jugadores</div>
+      <div id="lbRows"></div>
+    </div>
+  </div>
+
+  <div id="menuOverlay">
+    <div class="card">
+      <h1 class="title">DIEP.IO MULTIPLAYER</h1>
+      <div id="roleBadge" class="badge-role role-player">Conectando...</div>
+      <p class="sub">Todos pueden subir foto de su tanque; solo el Admin controla fondo, figuras y partida.</p>
+
+      <input id="nameInput" class="name-input" maxlength="16" placeholder="Tu nombre..." value="Jugador" />
+
+      <div class="photo-grid">
+        <label class="photo-btn">
+          📷 Foto de mi Tanque
+          <input id="myTankInput" type="file" accept="image/*" style="display:none;">
+        </label>
+      </div>
+
+      <div id="adminPanel" class="admin-box">
+        <h3>👑 Panel de Admin (Sincronizado para todos)</h3>
+        <div class="photo-grid" style="margin-bottom:6px;">
+          <label class="photo-btn">🗺️ Fondo<input id="floorInput" type="file" accept="image/*" style="display:none;"></label>
+          <label class="photo-btn">⬜ Cuadrado<input id="shape_square" type="file" accept="image/*" style="display:none;"></label>
+          <label class="photo-btn">🔺 Triángulo<input id="shape_triangle" type="file" accept="image/*" style="display:none;"></label>
+          <label class="photo-btn">⬠ Pentágono<input id="shape_pentagon" type="file" accept="image/*" style="display:none;"></label>
+          <label class="photo-btn">⬡ Octágono<input id="shape_octagon" type="file" accept="image/*" style="display:none;"></label>
+          <label class="photo-btn"> decágono<input id="shape_decagon" type="file" accept="image/*" style="display:none;"></label>
+          <label class="photo-btn">⚫ Titán<input id="shape_titan" type="file" accept="image/*" style="display:none;"></label>
+          <label class="photo-btn">🤖 Bots<input id="shape_bot" type="file" accept="image/*" style="display:none;"></label>
+        </div>
+        <div class="admin-row">
+          <label style="font-size:12px;font-weight:800;color:#78350f;">Bots:
+            <input id="botCountInput" type="number" min="0" max="25" value="10" style="width:54px;padding:3px;border-radius:6px;border:1.5px solid #b45309;">
+          </label>
+          <button id="applyBotsBtn" class="photo-btn" style="background:#fde68a;">Aplicar Bots</button>
+          <button id="resetRoomBtn" class="photo-btn" style="background:#fecaca;">Reiniciar Sala</button>
+        </div>
+      </div>
+
+      <button id="playBtn" class="play-btn">ENTRAR A LA PARTIDA</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (() => {
+      const WORLD = 3200;
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const params = new URLSearchParams(location.search);
+      const adminKey = params.get('admin') || '';
+
+      const socket = io({ auth: { adminKey }, query: { admin: adminKey } });
+
+      let isAdmin = false;
+      let myId = null;
+      let playing = false;
+      let autoFire = false;
+      let mouseDown = false;
+      let mouseX = innerWidth / 2, mouseY = innerHeight / 2;
+      const keys = {};
+
+      const me = {
+        name: 'Jugador',
+        x: WORLD / 2, y: WORLD / 2,
+        vx: 0, vy: 0, angle: 0, radius: 22,
+        level: 1, score: 0, tankId: 'basic',
+        reload: 0, tankImg: null
+      };
+
+      const players = {};
+      const bullets = [];
+      const shapes = [];
+      const imgCache = {};
+      let floorImgData = null;
+      const shapeImgs = {};
+      let botCount = 10;
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+      }
+
+      function getImg(dataUrl) {
+        if (!dataUrl) return null;
+        if (!imgCache[dataUrl]) {
+          const im = new Image();
+          im.src = dataUrl;
+          imgCache[dataUrl] = im;
+        }
+        return imgCache[dataUrl];
+      }
+
+      function compressImage(file, size = 160, quality = 0.72) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const im = new Image();
+            im.onload = () => {
+              const c = document.createElement('canvas');
+              const ratio = Math.min(size / im.width, size / im.height, 1);
+              c.width = Math.max(1, Math.round(im.width * ratio));
+              c.height = Math.max(1, Math.round(im.height * ratio));
+              c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+              resolve(c.toDataURL('image/jpeg', quality));
+            };
+            im.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function resize() {
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = innerWidth * dpr;
+        canvas.height = innerHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      addEventListener('resize', resize);
+      resize();
+
+      function seedShapes() {
+        shapes.length = 0;
+        const kinds = ['square', 'square', 'triangle', 'pentagon', 'octagon', 'decagon'];
+        for (let i = 0; i < 120; i++) {
+          const kind = i === 0 ? 'titan' : kinds[Math.floor(Math.random() * kinds.length)];
+          const rMap = { square: 16, triangle: 18, pentagon: 25, octagon: 36, decagon: 46, titan: 68 };
+          shapes.push({
+            kind,
+            x: Math.random() * (WORLD - 200) + 100,
+            y: Math.random() * (WORLD - 200) + 100,
+            r: rMap[kind],
+            angle: Math.random() * Math.PI * 2
+          });
+        }
+      }
+      seedShapes();
+
+      // Eventos Socket.io
+      socket.on('init_role', (data) => {
+        isAdmin = !!data.isAdmin;
+        myId = data.id;
+        floorImgData = data.floorImg || null;
+        Object.assign(shapeImgs, data.shapeImgs || {});
+        for (const [id, p] of Object.entries(data.players || {})) {
+          if (id !== myId) players[id] = p;
+        }
+        const badge = document.getElementById('roleBadge');
+        if (isAdmin) {
+          badge.textContent = '👑 ROL: ADMIN (Control total)';
+          badge.className = 'badge-role role-admin';
+          document.getElementById('adminPanel').style.display = 'block';
+        } else {
+          badge.textContent = '🎮 ROL: JUGADOR (Solo foto de tu tanque)';
+          badge.className = 'badge-role role-player';
+          document.getElementById('adminPanel').style.display = 'none';
+        }
+      });
+
+      socket.on('player_joined', (p) => { if (p.id !== myId) players[p.id] = p; });
+      socket.on('player_state', (p) => { if (p.id !== myId) players[p.id] = Object.assign(players[p.id] || {}, p); });
+      socket.on('player_tank_img', ({ id, tankImg }) => {
+        if (id === myId) me.tankImg = tankImg;
+        else if (players[id]) players[id].tankImg = tankImg;
+      });
+      socket.on('player_left', (id) => { delete players[id]; });
+
+      socket.on('room_floor', (dataUrl) => { floorImgData = dataUrl; toast('Admin actualizó el fondo'); });
+      socket.on('room_shape_img', ({ kind, dataUrl }) => { shapeImgs[kind] = dataUrl; toast(`Admin actualizó ${kind}`); });
+      socket.on('room_config', (cfg) => {
+        if (typeof cfg.botCount === 'number') botCount = cfg.botCount;
+        toast(`Bots configurados: ${botCount}`);
+      });
+      socket.on('room_reset', () => {
+        floorImgData = null;
+        for (const k of Object.keys(shapeImgs)) shapeImgs[k] = null;
+        seedShapes();
+        toast('Admin reinició la sala');
+      });
+
+      // Subida de foto del propio tanque (todos los jugadores)
+      document.getElementById('myTankInput').addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const dataUrl = await compressImage(f, 160, 0.72);
+        me.tankImg = dataUrl;
+        socket.emit('player_tank_img', dataUrl);
+        toast('Foto de tu tanque actualizada');
+      });
+
+      // Controles exclusivos de Admin
+      document.getElementById('floorInput').addEventListener('change', async (e) => {
+        if (!isAdmin) return;
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const dataUrl = await compressImage(f, 900, 0.7);
+        socket.emit('admin_set_floor', dataUrl);
+      });
+
+      ['square', 'triangle', 'pentagon', 'octagon', 'decagon', 'titan', 'bot'].forEach((kind) => {
+        const el = document.getElementById('shape_' + kind);
+        if (!el) return;
+        el.addEventListener('change', async (e) => {
+          if (!isAdmin) return;
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const dataUrl = await compressImage(f, 160, 0.72);
+          socket.emit('admin_set_shape_img', { kind, dataUrl });
+        });
+      });
+
+      document.getElementById('applyBotsBtn').addEventListener('click', () => {
+        if (!isAdmin) return;
+        const n = Math.max(0, Math.min(25, parseInt(document.getElementById('botCountInput').value, 10) || 0));
+        socket.emit('admin_set_config', { botCount: n });
+      });
+
+      document.getElementById('resetRoomBtn').addEventListener('click', () => {
+        if (!isAdmin) return;
+        socket.emit('admin_reset_room');
+      });
+
+      document.getElementById('playBtn').addEventListener('click', () => {
+        me.name = (document.getElementById('nameInput').value || 'Jugador').trim().slice(0, 16);
+        document.getElementById('menuOverlay').style.display = 'none';
+        document.getElementById('hud').style.display = 'block';
+        playing = true;
+      });
+      document.getElementById('menuBtn').addEventListener('click', () => {
+        document.getElementById('menuOverlay').style.display = 'flex';
+      });
+      document.getElementById('autoBtn').addEventListener('click', () => {
+        autoFire = !autoFire;
+        document.getElementById('autoBtn').textContent = `Auto-Fuego: ${autoFire ? 'ON' : 'OFF'}`;
+      });
+
+      addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (k === 'e') { autoFire = !autoFire; document.getElementById('autoBtn').textContent = `Auto-Fuego: ${autoFire ? 'ON' : 'OFF'}`; }
+      });
+      addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+      canvas.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+      canvas.addEventListener('mousedown', () => { mouseDown = true; });
+      addEventListener('mouseup', () => { mouseDown = false; });
+
+      function drawTank(t, isMe) {
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.rotate(t.angle);
+        ctx.fillStyle = '#999';
+        ctx.strokeStyle = '#555';
+        ctx.lineWidth = 3;
+        ctx.fillRect(0, -9, 36, 18);
+        ctx.strokeRect(0, -9, 36, 18);
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.radius || 22, 0, Math.PI * 2);
+        const im = getImg(t.tankImg);
+        if (im && im.complete && im.naturalWidth > 0) {
+          ctx.save();
+          ctx.clip();
+          ctx.drawImage(im, t.x - 22, t.y - 22, 44, 44);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = isMe ? '#00b2e1' : '#f14e54';
+          ctx.fill();
+        }
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = isMe ? '#0085a8' : '#b8373c';
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(t.name || 'Jugador', t.x, t.y - 30);
+      }
+
+      let syncTimer = 0;
+      let lastTs = performance.now();
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        if (playing) {
+          let mx = 0, my = 0;
+          if (keys['w'] || keys['arrowup']) my -= 1;
+          if (keys['s'] || keys['arrowdown']) my += 1;
+          if (keys['a'] || keys['arrowleft']) mx -= 1;
+          if (keys['d'] || keys['arrowright']) mx += 1;
+          const len = Math.hypot(mx, my);
+          if (len > 0) { mx /= len; my /= len; }
+          me.vx = me.vx * 0.88 + mx * 0.65;
+          me.vy = me.vy * 0.88 + my * 0.65;
+          me.x = Math.max(30, Math.min(WORLD - 30, me.x + me.vx));
+          me.y = Math.max(30, Math.min(WORLD - 30, me.y + me.vy));
+          me.angle = Math.atan2(mouseY - innerHeight / 2, mouseX - innerWidth / 2);
+
+          me.reload -= dt;
+          if ((mouseDown || autoFire) && me.reload <= 0) {
+            me.reload = 0.25;
+            bullets.push({
+              x: me.x + Math.cos(me.angle) * 34,
+              y: me.y + Math.sin(me.angle) * 34,
+              vx: Math.cos(me.angle) * 11,
+              vy: Math.sin(me.angle) * 11,
+              life: 1.4
+            });
+          }
+
+          syncTimer -= dt;
+          if (syncTimer <= 0) {
+            syncTimer = 0.08;
+            socket.emit('player_state', {
+              name: me.name, x: me.x, y: me.y, angle: me.angle,
+              level: me.level, score: me.score, tankId: me.tankId
+            });
+          }
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.x += b.vx; b.y += b.vy; b.life -= dt;
+          if (b.life <= 0) bullets.splice(i, 1);
+        }
+
+        ctx.fillStyle = '#cdcdcd';
+        ctx.fillRect(0, 0, innerWidth, innerHeight);
+        ctx.save();
+        ctx.translate(innerWidth / 2 - me.x, innerHeight / 2 - me.y);
+
+        const fl = getImg(floorImgData);
+        if (fl && fl.complete && fl.naturalWidth > 0) ctx.drawImage(fl, 0, 0, WORLD, WORLD);
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 8; ctx.strokeRect(0, 0, WORLD, WORLD);
+
+        for (const s of shapes) {
+          const sim = getImg(shapeImgs[s.kind]);
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          if (sim && sim.complete && sim.naturalWidth > 0) {
+            ctx.save(); ctx.clip(); ctx.drawImage(sim, s.x - s.r, s.y - s.r, s.r * 2, s.r * 2); ctx.restore();
+          } else {
+            ctx.fillStyle = s.kind === 'titan' ? '#334155' : '#ffe869';
+            ctx.fill();
+          }
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+        for (const b of bullets) {
+          ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#00b2e1'; ctx.fill();
+        }
+
+        for (const p of Object.values(players)) drawTank(p, false);
+        drawTank(me, true);
+        ctx.restore();
+
+        const all = [me, ...Object.values(players)];
+        document.getElementById('lbRows').innerHTML = all.slice(0, 6)
+          .map(p => `<div style="display:flex;justify-content:space-between;"><span>${p.name}</span><span>${p.score || 0}</span></div>`).join('');
+
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
